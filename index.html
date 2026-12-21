@@ -6,474 +6,655 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IkhifaHub</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f5fa;color:#25264d}
-header{background:#25265e;color:white;padding:20px;text-align:center}
-main{max-width:950px;margin:25px auto;padding:15px}
-.card{background:white;padding:20px;border-radius:14px;margin-bottom:16px;box-shadow:0 3px 12px #0001}
-input,button{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:8px;font-size:15px}
-button{background:#4546a5;color:white;border:0;cursor:pointer}
-button:hover{background:#30317c}
-button:disabled{opacity:.5;cursor:not-allowed}
-.hidden{display:none}
-.layout{display:grid;grid-template-columns:1fr 2fr;gap:15px}
-.person,.conversation{padding:12px;border-bottom:1px solid #eee;cursor:pointer}
-.person:hover,.conversation:hover{background:#f0f0ff}
-#chatMessages{height:350px;overflow-y:auto;background:#f7f7fb;padding:12px;border-radius:8px}
-.message{background:#e8e9ff;padding:10px;margin:8px 0;border-radius:10px;overflow-wrap:anywhere;max-width:85%;width:fit-content}
-.message.mine{background:#d9f5df;margin-left:auto}
-.message-meta{display:flex;justify-content:flex-end;gap:8px;margin-top:5px;font-size:11px;color:#777}
-.ticks{font-weight:bold}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#222}
+header{background:#5636a5;color:white;padding:18px;text-align:center}
+header h1{margin:0;font-size:27px}
+header p{margin:6px 0 0}
+.container{max-width:1050px;margin:20px auto;padding:12px}
+.card{background:white;border-radius:14px;padding:18px;margin-bottom:15px;box-shadow:0 2px 10px #0000000c}
+input,textarea,button{font:inherit}
+input,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:9px;margin:6px 0 12px}
+button{border:0;border-radius:9px;padding:11px 16px;background:#5636a5;color:white;cursor:pointer;margin:4px}
+button.secondary{background:#e9e5f5;color:#5636a5}
+button.danger{background:#b83232}
+button:disabled{opacity:.5}
+.auth{max-width:440px;margin:35px auto}
+.auth img{width:100%;max-width:330px;height:auto;object-fit:contain;display:block;margin:0 auto 15px}
+.hidden{display:none!important}
 .muted{color:#777;font-size:13px}
-#messageRow{display:flex;gap:8px;align-items:center}
-#messageInput{flex:1;min-width:0}
-#sendButton{width:100px}
-@media(max-width:650px){.layout{grid-template-columns:1fr}}
+.status{padding:10px;background:#f1eff9;border-radius:8px;margin:10px 0}
+.columns{display:grid;grid-template-columns:300px 1fr;gap:15px}
+.person,.chat-item,.request{padding:12px;border:1px solid #eee;border-radius:9px;margin:7px 0}
+.chat-item{cursor:pointer}
+.chat-item:hover,.person:hover{background:#f7f4ff}
+.chat-item.active{background:#eee8ff;border-color:#5636a5}
+.chat-area{height:380px;overflow-y:auto;background:#f7f7fa;border-radius:10px;padding:12px}
+.msg{max-width:80%;padding:10px 12px;border-radius:12px;margin:8px 0;background:white;overflow-wrap:anywhere}
+.msg.mine{margin-left:auto;background:#e9e1ff}
+.msg small{display:block;color:#777;font-size:11px;margin-top:5px}
+.ticks{font-size:12px;color:#888}
+.ticks.read{color:#1686e8}
+.send-row{display:flex;gap:7px;margin-top:10px}
+.send-row textarea{margin:0;resize:none}
+.send-row button{min-width:75px}
+.section-title{margin:12px 0 6px;font-size:16px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+@media(max-width:700px){
+.columns{grid-template-columns:1fr}
+.chat-area{height:330px}
+}
 </style>
 </head>
-<body>
 
-<img src="FB_IMG_1674488770840.jpg" alt="IkhifaHub" style="width:100%;max-width:400px;height:auto;object-fit:contain;display:block;margin:20px auto;">
+<body>
 
 <header>
 <h1>IkhifaHub</h1>
-<p>Friends • Family • Connections</p>
+<p>Your people. Your conversations.</p>
 </header>
 
-<main>
-<section class="card" id="auth">
-<h2>Welcome to IkhifaHub 👋</h2>
-<input id="name" placeholder="Full name (for registration)">
-<input id="username" placeholder="Choose a username (e.g. ikhifa_01)">
-<input id="email" type="email" placeholder="Email address">
-<input id="password" type="password" placeholder="Password">
-<button onclick="signup()">Create account</button>
-<button onclick="signin()">Log in</button>
-<p id="status" class="muted"></p>
-</section>
+<div class="container">
 
-<section id="app" class="hidden">
-<div class="card">
-<span id="welcome"></span>
-<button onclick="logout()">Log out</button>
+<!-- LOGIN AND SIGNUP -->
+<div id="authScreen" class="auth card">
+<img src="FB_IMG_1674488770840.jpg" alt="IkhifaHub">
+<h2 id="authTitle">Welcome to IkhifaHub</h2>
+<p class="muted">A private space for friends and family.</p>
+
+<div id="signupFields" class="hidden">
+<label>Your name</label>
+<input id="fullName" placeholder="Enter your full name">
+<label>Choose a username</label>
+<input id="username" placeholder="e.g. ikhifa123">
 </div>
 
-<div class="layout">
+<label>Email address</label>
+<input id="email" type="email" placeholder="Enter your email">
+
+<label>Password</label>
+<input id="password" type="password" placeholder="Enter your password">
+
+<button id="authButton" onclick="authenticate()">Log in</button>
+<button class="secondary" onclick="toggleAuth()">Create account</button>
+<p id="authMessage" class="status"></p>
+</div>
+
+<!-- MAIN APP -->
+<div id="appScreen" class="hidden">
+
+<div class="card topbar">
 <div>
+<strong id="welcomeText">Welcome!</strong>
+<div class="muted" id="myUsername"></div>
+</div>
+<button class="danger" onclick="logout()">Log out</button>
+</div>
+
 <div class="card">
-<h3>Find Friends</h3>
-<input id="usernameSearch" placeholder="Search by username..." oninput="searchFriends()">
+<h3>Find friends</h3>
+<input id="usernameSearch" placeholder="Search by username" oninput="searchFriends()">
 <div id="friendResults"></div>
-<h3>My Friends</h3>
- <h3>Friend Requests</h3>
-<div id="incomingRequests"></div>
-<div id="myFriends"></div>
-<div id="people">Loading...</div>
+</div>
+
+<div class="columns">
+
+<!-- LEFT SIDE -->
+<div>
+
+<div class="card">
+<h3 class="section-title">Friend requests</h3>
+<div id="incomingRequests">No pending requests.</div>
 </div>
 
 <div class="card">
-<h3>Start a chat</h3>
-<input id="chatName" placeholder="Group name (optional)">
-<p class="muted">Choose one person for a private chat, or several for a group.</p>
-<div id="choosePeople"></div>
-<button onclick="createChat()">Create conversation</button>
-<p id="chatStatus" class="muted"></p>
+<h3 class="section-title">My friends</h3>
+<div id="people">No friends yet.</div>
 </div>
 
 <div class="card">
-<h3>Your conversations</h3>
-<div id="conversations">Loading...</div>
-</div>
+<h3 class="section-title">Start a conversation</h3>
+<p class="muted">Choose one or more friends below.</p>
+<div id="choosePeople">Your friends will appear here.</div>
+<input id="groupName" placeholder="Group name (for group chats)">
+<button onclick="createChat()">Start chat</button>
 </div>
 
 <div class="card">
-<h3 id="chatTitle">Choose a conversation</h3>
-<div id="chatMessages">Your messages will appear here.</div>
-<div id="messageRow">
-<input id="messageInput" placeholder="Write a message..." disabled>
+<h3 class="section-title">My chats</h3>
+<div id="chatList">No conversations yet.</div>
+</div>
+
+</div>
+
+<!-- RIGHT SIDE -->
+<div class="card">
+<div class="topbar">
+<h3 id="chatTitle">Your messages</h3>
+<button class="secondary" onclick="loadChatMessages()">Refresh</button>
+</div>
+
+<div id="chatArea" class="chat-area">
+<p class="muted">Choose a conversation to start chatting.</p>
+</div>
+
+<div class="send-row">
+<textarea id="messageInput" rows="2" placeholder="Write a message..." disabled></textarea>
 <button id="sendButton" onclick="sendMessage()" disabled>Send</button>
 </div>
-<p id="messageStatus" class="muted"></p>
+<p class="muted">One tick: sent. Two grey ticks: delivered. Two blue ticks: read.</p>
+</div>
+
 </div>
 </div>
-</section>
-</main>
+</div>
 
 <script>
 const SUPABASE_URL="https://dheiebykncnaxdpbxwky.supabase.co";
 const SUPABASE_KEY="sb_publishable_DfFqSuqbCuCU-gc52XQQjA_CNmlgEkl";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null;
-let activeConversation=null;
-let members=[];
+let currentConversation=null;
+let conversations=[];
+let friends=[];
+let signupMode=false;
+let refreshTimer=null;
 
-function say(id,message){
- document.getElementById(id).textContent=message;
+function say(message){
+ document.getElementById("authMessage").textContent=message;
 }
 
-function displayName(user){
- return user.user_metadata?.full_name ||
-        user.email?.split("@")[0] || "Member";
+function toggleAuth(){
+ signupMode=!signupMode;
+ document.getElementById("signupFields").classList.toggle("hidden",!signupMode);
+ document.getElementById("authTitle").textContent=signupMode?"Create your account":"Welcome to IkhifaHub";
+ document.getElementById("authButton").textContent=signupMode?"Sign up":"Log in";
+ say("");
 }
 
-async function signup(){
- const full_name=document.getElementById("name").value.trim();
- const username=document.getElementById("username").value.trim().toLowerCase();
+async function authenticate(){
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
+ const button=document.getElementById("authButton");
 
- if(!full_name||!username||!email||!password){
-  say("status","Please fill in all fields.");
-  return;
+ if(!email||!password){say("Please enter your email and password.");return}
+ button.disabled=true;
+
+ try{
+  if(signupMode){
+   const fullName=document.getElementById("fullName").value.trim();
+   const username=document.getElementById("username").value.trim().toLowerCase();
+
+   if(!fullName||!username){
+    say("Please enter your name and username.");
+    button.disabled=false;
+    return;
+   }
+
+   if(!/^[a-z0-9_]{3,20}$/.test(username)){
+    say("Username must be 3–20 characters, using letters, numbers or underscores.");
+    button.disabled=false;
+    return;
+   }
+
+   const {data,error}=await db.auth.signUp({
+    email,password,
+    options:{data:{full_name:fullName,username}}
+   });
+
+   if(error)throw error;
+
+   if(data.user && data.session){
+    currentUser=data.user;
+    await saveProfile(fullName,username);
+    await startApp();
+   }else{
+    say("Account created! Check your email for a confirmation link, then log in.");
+   }
+  }else{
+   const {data,error}=await db.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   currentUser=data.user;
+   await startApp();
+  }
+ }catch(error){
+  say(error.message);
+ }finally{
+  button.disabled=false;
  }
-
- if(!/^[a-z0-9_]{3,20}$/.test(username)){
-  say("status","Username must be 3-20 characters: letters, numbers or _");
-  return;
- }
-
- const {error}=await db.auth.signUp({
-  email,
-  password,
-  options:{data:{full_name,username}}
- });
-
- say("status",error?error.message:
-  "Account created! Check your email if confirmation is required, then log in.");
 }
-async function signin(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
 
- if(!email||!password){
-  say("status","Enter your email and password.");
-  return;
- }
-
- const {data,error}=await db.auth.signInWithPassword({email,password});
-
- if(error){
-  say("status",error.message);
-  return;
- }
-
- currentUser=data.user;
- await startApp();
-}
-
-async function logout(){
- await db.auth.signOut();
- currentUser=null;
- activeConversation=null;
- document.getElementById("app").classList.add("hidden");
- document.getElementById("auth").classList.remove("hidden");
- say("status","You have logged out.");
-}
-
-async function startApp(){
- document.getElementById("auth").classList.add("hidden");
- document.getElementById("app").classList.remove("hidden");
-
- const username =
- currentUser.user_metadata?.username ||
- currentUser.email.split("@")[0];
-
- say("welcome","Welcome, "+username+"!");
-
+async function saveProfile(fullName,username){
  const {error}=await db.from("profiles").upsert({
   id:currentUser.id,
   email:currentUser.email,
-  full_name:displayName(currentUser),
+  full_name:fullName,
   username:username
- },{onConflict:"id"});
-
- if(error) say("messageStatus","Profile: "+error.message);
-
- await loadMembers();
- await loadConversations();
- await loadFriendRequests();
+ });
+ if(error)throw error;
 }
 
+async function startApp(){
+ if(!currentUser)return;
+
+ document.getElementById("authScreen").classList.add("hidden");
+ document.getElementById("appScreen").classList.remove("hidden");
+
+ const name=currentUser.user_metadata?.full_name||currentUser.email.split("@")[0];
+ const username=currentUser.user_metadata?.username||"";
+
+ document.getElementById("welcomeText").textContent="Welcome, "+name;
+ document.getElementById("myUsername").textContent=username?"@"+username:"";
+
+ await loadMembers();
+ await loadFriendRequests();
+ await loadConversations();
+
+ if(refreshTimer)clearInterval(refreshTimer);
+ refreshTimer=setInterval(async()=>{
+  if(currentUser){
+   await loadConversations();
+   if(currentConversation)await loadChatMessages();
+   await loadFriendRequests();
+  }
+ },5000);
+}
+
+async function logout(){
+ if(refreshTimer)clearInterval(refreshTimer);
+ await db.auth.signOut();
+ currentUser=null;
+ currentConversation=null;
+ location.reload();
+}
 
 async function loadMembers(){
- const people=document.getElementById("people");
- const choices=document.getElementById("choosePeople");
-
- people.textContent="Loading friends...";
- choices.innerHTML="";
-
- const {data:requests,error}=await db
-  .from("friend_requests")
+ const {data:requests,error}=await db.from("friend_requests")
   .select("requester_id,recipient_id")
   .eq("status","accepted")
-  .or(`requester_id.eq.${currentUser.id},recipient_id.eq.${currentUser.id}`);
+  .or("requester_id.eq."+currentUser.id+",recipient_id.eq."+currentUser.id);
 
  if(error){
-  people.textContent="Could not load friends: "+error.message;
+  document.getElementById("people").textContent=error.message;
   return;
  }
 
- const friendIds=(requests||[]).map(r=>
+ const ids=(requests||[]).map(r=>
   r.requester_id===currentUser.id?r.recipient_id:r.requester_id
  );
 
- if(!friendIds.length){
-  members=[];
-  people.textContent="No friends yet. Search for friends by username!";
-  return;
+ const uniqueIds=[...new Set(ids)];
+ friends=[];
+
+ if(uniqueIds.length){
+  const {data,error:profileError}=await db.from("profiles")
+   .select("id,full_name,username")
+   .in("id",uniqueIds);
+
+  if(profileError){
+   document.getElementById("people").textContent=profileError.message;
+   return;
+  }
+  friends=data||[];
  }
 
- const {data,error:profileError}=await db
-  .from("profiles")
-  .select("id,username,full_name,avatar_url")
-  .in("id",friendIds);
-
- if(profileError){
-  people.textContent="Could not load friends: "+profileError.message;
-  return;
- }
-
- members=data||[];
+ const people=document.getElementById("people");
+ const choices=document.getElementById("choosePeople");
  people.innerHTML="";
+ choices.innerHTML="";
 
- members.forEach(m=>{
-  const name=m.username||m.full_name||"Friend";
+ if(!friends.length){
+  people.textContent="No friends yet. Search for someone by username.";
+  choices.textContent="Add friends first to start a chat.";
+  return;
+ }
 
-  const p=document.createElement("div");
-  p.className="person";
-  p.textContent=name;
-  people.appendChild(p);
+ friends.forEach(friend=>{
+  const name=friend.full_name||friend.username||"Friend";
+
+  const item=document.createElement("div");
+  item.className="person";
+  item.textContent=name+"  @"+(friend.username||"");
+  people.appendChild(item);
 
   const label=document.createElement("label");
   label.className="person";
-
   const check=document.createElement("input");
   check.type="checkbox";
-  check.value=m.id;
+  check.value=friend.id;
   check.style.width="auto";
-
   label.appendChild(check);
-  label.append(" "+name);
+  label.append(" "+name+" @"+(friend.username||""));
   choices.appendChild(label);
  });
 }
 
- members=data||[];
- people.innerHTML="";
+let searchDelay;
 
- if(!members.length){
-  people.textContent="No other people have joined yet.";
-  return;
- }
-
- members.forEach(m=>{
-  const name=m.full_name||"Member";
-
-  const p=document.createElement("div");
-  p.className="person";
-  p.textContent=name;
-  people.appendChild(p);
-
-  const label=document.createElement("label");
-  label.className="person";
-
-  const check=document.createElement("input");
-  check.type="checkbox";
-  check.value=m.id;
-  check.style.width="auto";
-
-  label.appendChild(check);
-  label.append(" "+name);
-  choices.appendChild(label);
- });
+function searchFriends(){
+ clearTimeout(searchDelay);
+ searchDelay=setTimeout(doFriendSearch,350);
 }
 
-async function createChat(){
- const selected=[...document.querySelectorAll(
-  "#choosePeople input:checked"
- )].map(x=>x.value);
+async function doFriendSearch(){
+ const term=document.getElementById("usernameSearch").value.trim().replace("@","");
+ const results=document.getElementById("friendResults");
+ results.innerHTML="";
 
- if(!selected.length){
-  say("chatStatus","Please select at least one person.");
-  return;
- }
+ if(term.length<2)return;
 
- const group=selected.length>1;
- const name=document.getElementById("chatName").value.trim();
-
- if(group&&!name){
-  say("chatStatus","Please enter a name for your group.");
-  return;
- }
-
- const {data,error}=await db.rpc("create_conversation",{
-  conversation_name:name||null,
-  group_chat:group,
-  member_ids:[currentUser.id,...selected]
- });
+ const {data,error}=await db.from("profiles")
+  .select("id,full_name,username")
+  .ilike("username","%"+term+"%")
+  .neq("id",currentUser.id)
+  .limit(10);
 
  if(error){
-  say("chatStatus",error.message);
+  results.textContent=error.message;
   return;
  }
-
- say("chatStatus","Conversation created!");
- document.getElementById("chatName").value="";
- document.querySelectorAll("#choosePeople input")
-  .forEach(x=>x.checked=false);
-
- await loadConversations();
-
- if(data){
-  await openChat(data,name||"Private conversation");
- }
-}
-
-async function loadConversations(){
- const box=document.getElementById("conversations");
- box.textContent="Loading...";
-
- const {data,error}=await db.from("conversations")
-  .select("id,name,is_group,created_at")
-  .order("created_at",{ascending:false});
-
- if(error){
-  box.textContent="Could not load conversations: "+error.message;
-  return;
- }
-
- box.innerHTML="";
 
  if(!data||!data.length){
-  box.textContent="No conversations yet. Start one above!";
+  results.textContent="No users found.";
   return;
  }
 
- data.forEach(c=>{
+ data.forEach(person=>{
   const item=document.createElement("div");
-  item.className="conversation";
-  item.textContent=c.name||
-   (c.is_group?"Group chat":"Private conversation");
+  item.className="person";
 
-  item.onclick=()=>openChat(c.id,item.textContent);
-  box.appendChild(item);
+  const title=document.createElement("strong");
+  title.textContent=(person.full_name||"Friend")+"  @"+(person.username||"");
+
+  const button=document.createElement("button");
+  button.textContent="Add friend";
+  button.onclick=()=>sendFriendRequest(person.id,button);
+
+  item.append(title,button);
+  results.appendChild(item);
  });
 }
 
-async function openChat(id,title){
- activeConversation=id;
+async function sendFriendRequest(recipientId,button){
+ button.disabled=true;
+ const {error}=await db.from("friend_requests").insert({
+  requester_id:currentUser.id,
+  recipient_id:recipientId,
+  status:"pending"
+ });
 
- document.getElementById("chatTitle").textContent=title;
- document.getElementById("messageInput").disabled=false;
- document.getElementById("sendButton").disabled=false;
+ if(error){
+  alert(error.message);
+  button.disabled=false;
+  return;
+ }
 
- await loadChatMessages();
+ button.textContent="Request sent";
 }
 
-async function loadChatMessages(){
- if(!activeConversation||!currentUser)return;
+async function loadFriendRequests(){
+ const box=document.getElementById("incomingRequests");
 
- const box=document.getElementById("chatMessages");
- box.textContent="Loading messages...";
-
- const {data,error}=await db.from("conversation_messages")
-  .select("id,sender_id,content,created_at")
-  .eq("conversation_id",activeConversation)
-  .order("created_at",{ascending:true});
+ const {data:requests,error}=await db.from("friend_requests")
+  .select("*")
+  .eq("recipient_id",currentUser.id)
+  .eq("status","pending");
 
  if(error){
   box.textContent=error.message;
   return;
  }
 
- const incoming=data.filter(m=>m.sender_id!==currentUser.id);
-
- if(incoming.length){
-  const now=new Date().toISOString();
-
-  const receipts=incoming.map(m=>({
-   message_id:m.id,
-   user_id:currentUser.id,
-   delivered_at:now,
-   read_at:now
-  }));
-
-  const {error:receiptError}=await db.from("message_receipts")
-   .upsert(receipts,{onConflict:"message_id,user_id"});
-
-  if(receiptError) console.error("Receipt error:",receiptError);
- }
-
- const outgoing=data.filter(m=>m.sender_id===currentUser.id);
- let receipts=[];
-
- if(outgoing.length){
-  const {data:r,error:e}=await db.from("message_receipts")
-   .select("message_id,delivered_at,read_at")
-   .in("message_id",outgoing.map(m=>m.id));
-
-  if(e) console.error("Receipt loading error:",e.message);
-  receipts=r||[];
- }
-
  box.innerHTML="";
 
- data.forEach(m=>{
-  const div=document.createElement("div");
-  div.className="message"+(
-   m.sender_id===currentUser.id?" mine":""
-  );
-
-  const content=document.createElement("div");
-  content.textContent=m.content;
-  div.appendChild(content);
-
-  const meta=document.createElement("div");
-  meta.className="message-meta";
-
-  const time=document.createElement("span");
-  time.textContent=new Date(m.created_at).toLocaleTimeString([],{
-   hour:"2-digit",minute:"2-digit"
-  });
-  meta.appendChild(time);
-
-  if(m.sender_id===currentUser.id){
-   const receipt=receipts.filter(r=>r.message_id===m.id);
-   const read=receipt.some(r=>r.read_at);
-   const delivered=receipt.some(r=>r.delivered_at);
-
-   const ticks=document.createElement("span");
-   ticks.className="ticks";
-   ticks.textContent=read?"✓✓":delivered?"✓✓":"✓";
-   ticks.style.color=read?"#2196f3":"#888";
-   meta.appendChild(ticks);
-  }
-
-  div.appendChild(meta);
-  box.appendChild(div);
- });
-
- box.scrollTop=box.scrollHeight;
-}
-
-async function sendMessage(){
- if(!activeConversation){
-  say("messageStatus","Choose a conversation first.");
+ if(!requests||!requests.length){
+  box.textContent="No pending requests.";
   return;
  }
 
+ for(const request of requests){
+  const {data:person}=await db.from("profiles")
+   .select("full_name,username")
+   .eq("id",request.requester_id)
+   .maybeSingle();
+
+  const item=document.createElement("div");
+  item.className="request";
+
+  const name=document.createElement("strong");
+  name.textContent=(person?.full_name||"Someone")+" @"+(person?.username||"");
+
+  const accept=document.createElement("button");
+  accept.textContent="Accept";
+  accept.onclick=()=>respondFriendRequest(request.id,"accepted");
+
+  const reject=document.createElement("button");
+  reject.textContent="Reject";
+  reject.className="danger";
+  reject.onclick=()=>respondFriendRequest(request.id,"rejected");
+
+  item.append(name,accept,reject);
+  box.appendChild(item);
+ }
+}
+
+async function respondFriendRequest(id,status){
+ const {error}=await db.from("friend_requests")
+  .update({status})
+  .eq("id",id);
+
+ if(error){alert(error.message);return}
+
+ await loadFriendRequests();
+ await loadMembers();
+}
+
+async function createChat(){
+ const selected=[...document.querySelectorAll("#choosePeople input:checked")]
+  .map(input=>input.value);
+
+ if(!selected.length){
+  alert("Please choose at least one friend.");
+  return;
+ }
+
+ const isGroup=selected.length>1;
+ const name=document.getElementById("groupName").value.trim();
+
+ if(isGroup&&!name){
+  alert("Please enter a name for your group.");
+  return;
+ }
+
+ const {data,error}=await db.rpc("create_conversation",{
+  conversation_name:isGroup?name:null,
+  group_chat:isGroup,
+  member_ids:[currentUser.id,...selected]
+ });
+
+ if(error){
+  alert("Could not create chat: "+error.message);
+  return;
+ }
+
+ document.querySelectorAll("#choosePeople input:checked")
+  .forEach(input=>input.checked=false);
+ document.getElementById("groupName").value="";
+
+ await loadConversations();
+
+ if(data){
+  const id=typeof data==="string"?data:data.id;
+  if(id)await openChat(id);
+ }
+}
+
+async function loadConversations(){
+ const {data:members,error}=await db.from("conversation_members")
+  .select("conversation_id")
+  .eq("user_id",currentUser.id);
+
+ if(error){
+  document.getElementById("chatList").textContent=error.message;
+  return;
+ }
+
+ const ids=[...new Set((members||[]).map(m=>m.conversation_id))];
+ const box=document.getElementById("chatList");
+
+ if(!ids.length){
+  box.textContent="No conversations yet.";
+  conversations=[];
+  return;
+ }
+
+ const {data,error:conversationError}=await db.from("conversations")
+  .select("*")
+  .in("id",ids)
+  .order("created_at",{ascending:false});
+
+ if(conversationError){
+  box.textContent=conversationError.message;
+  return;
+ }
+
+ conversations=data||[];
+ box.innerHTML="";
+
+ for(const conversation of conversations){
+  const item=document.createElement("div");
+  item.className="chat-item"+(currentConversation===conversation.id?" active":"");
+
+  let label=conversation.name||"Private chat";
+
+  if(!conversation.is_group){
+   const {data:otherMembers}=await db.from("conversation_members")
+    .select("user_id")
+    .eq("conversation_id",conversation.id)
+    .neq("user_id",currentUser.id);
+
+   if(otherMembers?.length){
+    const {data:profile}=await db.from("profiles")
+     .select("full_name,username")
+     .eq("id",otherMembers[0].user_id)
+     .maybeSingle();
+
+    label=profile?.full_name||profile?.username||"Private chat";
+   }
+  }
+
+  item.textContent=label;
+  item.onclick=()=>openChat(conversation.id);
+  if(currentConversation===conversation.id)item.classList.add("active");
+  box.appendChild(item);
+ }
+}
+
+async function openChat(id){
+ currentConversation=id;
+ const conversation=conversations.find(c=>c.id===id);
+
+ document.getElementById("chatTitle").textContent=
+  conversation?.name||"Conversation";
+
+ document.getElementById("messageInput").disabled=false;
+ document.getElementById("sendButton").disabled=false;
+
+ await loadConversations();
+ await loadChatMessages();
+}
+
+async function loadChatMessages(){
+ if(!currentConversation)return;
+
+ const area=document.getElementById("chatArea");
+
+ const {data:messages,error}=await db.from("conversation_messages")
+  .select("*")
+  .eq("conversation_id",currentConversation)
+  .order("created_at",{ascending:true});
+
+ if(error){
+  area.textContent=error.message;
+  return;
+ }
+
+ const ids=(messages||[]).map(m=>m.id);
+
+ // Mark incoming messages as delivered and read when this chat is open.
+ const incoming=(messages||[]).filter(m=>m.sender_id!==currentUser.id);
+
+ for(const message of incoming){
+  await db.from("message_receipts").upsert({
+   message_id:message.id,
+   user_id:currentUser.id,
+   delivered_at:new Date().toISOString(),
+   read_at:new Date().toISOString()
+  },{onConflict:"message_id,user_id"});
+ }
+
+ let receipts=[];
+
+ if(ids.length){
+  const {data}=await db.from("message_receipts")
+   .select("message_id,user_id,delivered_at,read_at")
+   .in("message_id",ids);
+  receipts=data||[];
+ }
+
+ area.innerHTML="";
+
+ if(!messages||!messages.length){
+  area.textContent="No messages yet. Say hello!";
+  return;
+ }
+
+ messages.forEach(message=>{
+  const bubble=document.createElement("div");
+  bubble.className="msg"+(message.sender_id===currentUser.id?" mine":"");
+
+  const content=document.createElement("div");
+  content.textContent=message.content;
+  bubble.appendChild(content);
+
+  const small=document.createElement("small");
+  const time=new Date(message.created_at).toLocaleString();
+
+  if(message.sender_id===currentUser.id){
+   const messageReceipts=receipts.filter(r=>r.message_id===message.id);
+   const read=messageReceipts.some(r=>r.read_at);
+   const delivered=messageReceipts.some(r=>r.delivered_at);
+
+   const ticks=document.createElement("span");
+   ticks.className="ticks"+(read?" read":"");
+   ticks.textContent=read?" ✓✓":delivered?" ✓✓":" ✓";
+   small.textContent=time;
+   small.appendChild(ticks);
+  }else{
+   small.textContent=time;
+  }
+
+  bubble.appendChild(small);
+  area.appendChild(bubble);
+ });
+
+ area.scrollTop=area.scrollHeight;
+}
+
+async function sendMessage(){
  const input=document.getElementById("messageInput");
  const content=input.value.trim();
 
- if(!content)return;
+ if(!content||!currentConversation)return;
 
  const button=document.getElementById("sendButton");
  button.disabled=true;
 
  const {error}=await db.from("conversation_messages").insert({
-  conversation_id:activeConversation,
+  conversation_id:currentConversation,
   sender_id:currentUser.id,
   content
  });
@@ -481,25 +662,26 @@ async function sendMessage(){
  button.disabled=false;
 
  if(error){
-  say("messageStatus","Message not sent: "+error.message);
+  alert("Message could not be sent: "+error.message);
   return;
  }
 
  input.value="";
- say("messageStatus","");
  await loadChatMessages();
 }
 
-document.getElementById("messageInput").addEventListener("keydown",e=>{
- if(e.key==="Enter"&&!e.shiftKey){
-  e.preventDefault();
+document.getElementById("messageInput").addEventListener("keydown",function(event){
+ if(event.key==="Enter"&&!event.shiftKey){
+  event.preventDefault();
   sendMessage();
  }
 });
 
-db.auth.getSession().then(async({data,error})=>{
+async function checkSession(){
+ const {data,error}=await db.auth.getSession();
+
  if(error){
-  say("status",error.message);
+  say(error.message);
   return;
  }
 
@@ -507,101 +689,10 @@ db.auth.getSession().then(async({data,error})=>{
   currentUser=data.session.user;
   await startApp();
  }
-});
- async function searchFriends() {
-  const term = document.getElementById("usernameSearch").value.trim().toLowerCase();
-  const results = document.getElementById("friendResults");
-
-  if (term.length < 2) {
-    results.innerHTML = "Type at least 2 letters";
-    return;
-  }
-
-  const { data, error } = await db
-    .from("profiles")
-    .select("id, username")
-    .ilike("username", `%${term}%`)
-    .neq("id", currentUser.id)
-    .limit(10);
-
-  if (error) {
-    results.innerHTML = "Search failed. Try again.";
-    return;
-  }
-
-  results.innerHTML = "";
-
-  data.forEach(person => {
-    const item = document.createElement("div");
-    item.innerHTML = `<b>${person.username}</b> <button>Add Friend</button>`;
-    item.querySelector("button").onclick = () => sendFriendRequest(person.id);
-    results.appendChild(item);
-  });
 }
 
-async function sendFriendRequest(friendId) {
-  const { error } = await db.from("friend_requests").insert({
-    requester_id: currentUser.id,
-    recipient_id: friendId
-  });
-
-  alert(error ? error.message : "Friend request sent!");
-}
- async function loadFriendRequests(){
- const box=document.getElementById("incomingRequests");
-
- const {data,error}=await db
- .from("friend_requests")
- .select("id,requester_id")
- .eq("recipient_id",currentUser.id)
- .eq("status","pending");
-
- if(error){
-  box.textContent="Could not load requests.";
-  return;
- }
-
- box.innerHTML="";
-
- if(!data.length){
-  box.textContent="No new friend requests.";
-  return;
- }
-
- for(const request of data){
-  const {data:person}=await db
-   .from("profiles")
-   .select("username")
-   .eq("id",request.requester_id)
-   .maybeSingle();
-
-  const item=document.createElement("div");
-  const name=document.createElement("b");
-  name.textContent=person?.username || "Unknown user";
-
-  const button=document.createElement("button");
-  button.textContent="Accept";
-  button.onclick=()=>acceptFriend(request.id);
-
-  item.append(name,button);
-  box.appendChild(item);
- }
-}
-
-async function acceptFriend(requestId){
- const {error}=await db
-  .from("friend_requests")
-  .update({status:"accepted"})
-  .eq("id",requestId);
-
- if(error){
-  alert(error.message);
-  return;
- }
-
- alert("Friend added!");
- await loadFriendRequests();
-}
+checkSession();
 </script>
+
 </body>
 </html>

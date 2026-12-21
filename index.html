@@ -66,6 +66,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <input id="usernameSearch" placeholder="Search by username..." oninput="searchFriends()">
 <div id="friendResults"></div>
 <h3>My Friends</h3>
+ <h3>Friend Requests</h3>
+<div id="incomingRequests"></div>
 <div id="myFriends"></div>
 <div id="people">Loading...</div>
 </div>
@@ -191,23 +193,72 @@ async function startApp(){
 
  await loadMembers();
  await loadConversations();
+ await loadFriendRequests();
 }
+
 
 async function loadMembers(){
  const people=document.getElementById("people");
  const choices=document.getElementById("choosePeople");
 
- people.textContent="Loading...";
+ people.textContent="Loading friends...";
  choices.innerHTML="";
 
- const {data,error}=await db.from("profiles")
-  .select("id,full_name,avatar_url")
-  .neq("id",currentUser.id);
+ const {data:requests,error}=await db
+  .from("friend_requests")
+  .select("requester_id,recipient_id")
+  .eq("status","accepted")
+  .or(`requester_id.eq.${currentUser.id},recipient_id.eq.${currentUser.id}`);
 
  if(error){
-  people.textContent="Could not load people: "+error.message;
+  people.textContent="Could not load friends: "+error.message;
   return;
  }
+
+ const friendIds=(requests||[]).map(r=>
+  r.requester_id===currentUser.id?r.recipient_id:r.requester_id
+ );
+
+ if(!friendIds.length){
+  members=[];
+  people.textContent="No friends yet. Search for friends by username!";
+  return;
+ }
+
+ const {data,error:profileError}=await db
+  .from("profiles")
+  .select("id,username,full_name,avatar_url")
+  .in("id",friendIds);
+
+ if(profileError){
+  people.textContent="Could not load friends: "+profileError.message;
+  return;
+ }
+
+ members=data||[];
+ people.innerHTML="";
+
+ members.forEach(m=>{
+  const name=m.username||m.full_name||"Friend";
+
+  const p=document.createElement("div");
+  p.className="person";
+  p.textContent=name;
+  people.appendChild(p);
+
+  const label=document.createElement("label");
+  label.className="person";
+
+  const check=document.createElement("input");
+  check.type="checkbox";
+  check.value=m.id;
+  check.style.width="auto";
+
+  label.appendChild(check);
+  label.append(" "+name);
+  choices.appendChild(label);
+ });
+}
 
  members=data||[];
  people.innerHTML="";
@@ -495,6 +546,61 @@ async function sendFriendRequest(friendId) {
   });
 
   alert(error ? error.message : "Friend request sent!");
+}
+ async function loadFriendRequests(){
+ const box=document.getElementById("incomingRequests");
+
+ const {data,error}=await db
+ .from("friend_requests")
+ .select("id,requester_id")
+ .eq("recipient_id",currentUser.id)
+ .eq("status","pending");
+
+ if(error){
+  box.textContent="Could not load requests.";
+  return;
+ }
+
+ box.innerHTML="";
+
+ if(!data.length){
+  box.textContent="No new friend requests.";
+  return;
+ }
+
+ for(const request of data){
+  const {data:person}=await db
+   .from("profiles")
+   .select("username")
+   .eq("id",request.requester_id)
+   .maybeSingle();
+
+  const item=document.createElement("div");
+  const name=document.createElement("b");
+  name.textContent=person?.username || "Unknown user";
+
+  const button=document.createElement("button");
+  button.textContent="Accept";
+  button.onclick=()=>acceptFriend(request.id);
+
+  item.append(name,button);
+  box.appendChild(item);
+ }
+}
+
+async function acceptFriend(requestId){
+ const {error}=await db
+  .from("friend_requests")
+  .update({status:"accepted"})
+  .eq("id",requestId);
+
+ if(error){
+  alert(error.message);
+  return;
+ }
+
+ alert("Friend added!");
+ await loadFriendRequests();
 }
 </script>
 </body>

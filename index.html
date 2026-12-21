@@ -45,6 +45,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section class="card" id="auth">
 <h2>Welcome to IkhifaHub 👋</h2>
 <input id="name" placeholder="Full name (for registration)">
+<input id="username" placeholder="Choose a username (e.g. ikhifa_01)">
 <input id="email" type="email" placeholder="Email address">
 <input id="password" type="password" placeholder="Password">
 <button onclick="signup()">Create account</button>
@@ -117,24 +118,29 @@ function displayName(user){
 
 async function signup(){
  const full_name=document.getElementById("name").value.trim();
+ const username=document.getElementById("username").value.trim().toLowerCase();
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
 
- if(!full_name||!email||!password){
-  say("status","Please fill in your name, email and password.");
+ if(!full_name||!username||!email||!password){
+  say("status","Please fill in all fields.");
+  return;
+ }
+
+ if(!/^[a-z0-9_]{3,20}$/.test(username)){
+  say("status","Username must be 3-20 characters: letters, numbers or _");
   return;
  }
 
  const {error}=await db.auth.signUp({
   email,
   password,
-  options:{data:{full_name}}
+  options:{data:{full_name,username}}
  });
 
  say("status",error?error.message:
   "Account created! Check your email if confirmation is required, then log in.");
 }
-
 async function signin(){
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
@@ -168,12 +174,17 @@ async function startApp(){
  document.getElementById("auth").classList.add("hidden");
  document.getElementById("app").classList.remove("hidden");
 
- say("welcome","Welcome, "+displayName(currentUser)+"!");
+ const username =
+ currentUser.user_metadata?.username ||
+ currentUser.email.split("@")[0];
+
+ say("welcome","Welcome, "+username+"!");
 
  const {error}=await db.from("profiles").upsert({
   id:currentUser.id,
   email:currentUser.email,
-  full_name:displayName(currentUser)
+  full_name:displayName(currentUser),
+  username:username
  },{onConflict:"id"});
 
  if(error) say("messageStatus","Profile: "+error.message);

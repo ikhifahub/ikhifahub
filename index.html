@@ -61,7 +61,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="layout">
 <div>
 <div class="card">
-<h3>People</h3>
+<h3>Find Friends</h3>
+<input id="usernameSearch" placeholder="Search by username..." oninput="searchFriends()">
+<div id="friendResults"></div>
+<h3>My Friends</h3>
+<div id="myFriends"></div>
 <div id="people">Loading...</div>
 </div>
 
@@ -442,6 +446,45 @@ db.auth.getSession().then(async({data,error})=>{
   await startApp();
  }
 });
+ async function searchFriends() {
+  const term = document.getElementById("usernameSearch").value.trim().toLowerCase();
+  const results = document.getElementById("friendResults");
+
+  if (term.length < 2) {
+    results.innerHTML = "Type at least 2 letters";
+    return;
+  }
+
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, username")
+    .ilike("username", `%${term}%`)
+    .neq("id", currentUser.id)
+    .limit(10);
+
+  if (error) {
+    results.innerHTML = "Search failed. Try again.";
+    return;
+  }
+
+  results.innerHTML = "";
+
+  data.forEach(person => {
+    const item = document.createElement("div");
+    item.innerHTML = `<b>${person.username}</b> <button>Add Friend</button>`;
+    item.querySelector("button").onclick = () => sendFriendRequest(person.id);
+    results.appendChild(item);
+  });
+}
+
+async function sendFriendRequest(friendId) {
+  const { error } = await db.from("friend_requests").insert({
+    requester_id: currentUser.id,
+    recipient_id: friendId
+  });
+
+  alert(error ? error.message : "Friend request sent!");
+}
 </script>
 </body>
 </html>

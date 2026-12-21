@@ -200,50 +200,68 @@ async function openChat(id,title){
 async function loadChatMessages(){
  const box=document.getElementById("chatMessages");
  box.textContent="Loading messages...";
+
  const {data,error}=await db.from("conversation_messages")
   .select("id,sender_id,content,created_at")
   .eq("conversation_id",activeConversation)
   .order("created_at",{ascending:true});
+
  if(error){box.textContent=error.message;return;}
+
+ const incoming=data.filter(m=>m.sender_id!==currentUser.id);
+
+ if(incoming.length){
+  const now=new Date().toISOString();
+  const receipts=incoming.map(m=>({
+   message_id:m.id,
+   user_id:currentUser.id,
+   delivered_at:now,
+   read_at:now
+  }));
+
+  const {error:receiptError}=await db.from("message_receipts")
+   .upsert(receipts,{onConflict:"message_id,user_id"});
+
+  if(receiptError) console.error(receiptError);
+ }
+
+ const outgoing=data.filter(m=>m.sender_id===currentUser.id);
+
+ let receipts=[];
+
+ if(outgoing.length){
+  const {data:r,error:e}=await db.from("message_receipts")
+   .select("message_id,delivered_at,read_at")
+   .in("message_id",outgoing.map(m=>m.id));
+
+  if(e) console.error(e);
+  receipts=r||[];
+ }
+
  box.innerHTML="";
+
  data.forEach(m=>{
   const div=document.createElement("div");
   div.className="message"+(m.sender_id===currentUser.id?" mine":"");
-  div.textContent=m.content;
+
+  const content=document.createElement("span");
+  content.textContent=m.content;
+  div.appendChild(content);
+
+  if(m.sender_id===currentUser.id){
+   const receipt=receipts.filter(r=>r.message_id===m.id);
+   const read=receipt.some(r=>r.read_at);
+   const delivered=receipt.some(r=>r.delivered_at);
+
+   const ticks=document.createElement("span");
+   ticks.textContent=read?" ✓✓":delivered?" ✓✓":" ✓";
+   ticks.style.color=read?"#2196f3":"#888";
+   ticks.style.marginLeft="8px";
+   div.appendChild(ticks);
+  }
+
   box.appendChild(div);
  });
+
  box.scrollTop=box.scrollHeight;
 }
-
-async function sendMessage(){
- const input=document.getElementById("messageInput");
- const content=input.value.trim();
- if(!content||!activeConversation)return;
- const {error}=await db.from("conversation_messages").insert({
-  conversation_id:activeConversation,
-  sender_id:currentUser.id,
-  content
- });
- if(error){say("messageStatus",error.message);return;}
- input.value="";
- say("messageStatus","");
- await loadChatMessages();
-}
-
-async function logout(){
- await db.auth.signOut();
- currentUser=null;
- activeConversation=null;
- document.getElementById("app").classList.add("hidden");
- document.getElementById("auth").classList.remove("hidden");
-}
-
-db.auth.getSession().then(({data})=>{
- if(data.session){
-  currentUser=data.session.user;
-  startApp();
- }
-});
-</script>
-</body>
-</html>
